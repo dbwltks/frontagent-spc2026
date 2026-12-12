@@ -27,9 +27,13 @@ export async function POST(request: NextRequest) {
   const supabase = createSupabaseServiceClient();
   const { data: settings } = await supabase
     .from("organization_ai_settings")
-    .select("elevenlabs_voice_id, elevenlabs_model, voice_tts_provider, voice_tts_model, voice_tts_voice")
+    .select("ai_enabled, elevenlabs_voice_id, elevenlabs_model, voice_tts_provider, voice_tts_model, voice_tts_voice")
     .eq("organization_id", organizationId)
     .maybeSingle();
+
+  if (settings?.ai_enabled === false) {
+    return NextResponse.json({ error: "현재 AI 응답이 꺼져 있습니다." }, { status: 503 });
+  }
 
   const tts = resolveTtsConfig(settings);
   if (!tts) {

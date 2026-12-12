@@ -2,6 +2,7 @@ export type OrganizationAiSettings = {
   llm_provider: string;
   llm_model: string;
   decision_model: string | null;
+  ai_enabled?: boolean;
   voice_enabled: boolean;
   voice_mode: string;
   voice_stt_provider: string;
@@ -46,6 +47,7 @@ export type OrganizationAiSettingsResponse = {
 
 export type OrganizationAiSettingsForm = Omit<
   OrganizationAiSettings,
+  | "ai_enabled"
   | "decision_model"
   | "elevenlabs_model"
   | "elevenlabs_voice_id"
@@ -54,6 +56,7 @@ export type OrganizationAiSettingsForm = Omit<
   | "company_name"
   | "greeting_message"
 > & {
+  ai_enabled: boolean;
   decision_model: string;
   elevenlabs_model: string;
   elevenlabs_voice_id: string;
@@ -67,6 +70,7 @@ export const defaultOrganizationAiSettingsForm: OrganizationAiSettingsForm = {
   llm_provider: "openai",
   llm_model: "gpt-6-luna",
   decision_model: "",
+  ai_enabled: true,
   voice_enabled: true,
   voice_mode: "pipeline",
   voice_stt_provider: "openai",

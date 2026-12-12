@@ -29,6 +29,7 @@ export const DEFAULT_ORGANIZATION_AI_SETTINGS = {
   llm_provider: "openai",
   llm_model: "gpt-6-luna",
   decision_model: null as string | null,
+  ai_enabled: true,
   voice_enabled: true,
   voice_mode: "pipeline" as const,
   voice_stt_provider: "openai",
@@ -54,6 +55,7 @@ export type OrganizationAiSettingsPatch = Partial<
     | "llm_provider"
     | "llm_model"
     | "decision_model"
+    | "ai_enabled"
     | "voice_enabled"
     | "voice_stt_provider"
     | "voice_stt_model"
@@ -77,6 +79,7 @@ export function sanitizeSettingsPatch(body: Record<string, unknown>): Organizati
     "llm_provider",
     "llm_model",
     "decision_model",
+    "ai_enabled",
     "voice_enabled",
     "voice_stt_provider",
     "voice_stt_model",

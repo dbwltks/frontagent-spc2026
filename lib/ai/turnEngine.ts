@@ -78,7 +78,16 @@ export async function* runTurn({ organizationId, sessionId, channel, userMessage
   // 지식 검색(임베딩 + RPC 여러 번)이 knowledge 턴에서 가장 오래 걸리는 구간이다. 분류 결과를
   // 기다렸다 시작하면 그만큼 직렬로 더해지므로 미리 시작해 두고, knowledge로 분류됐을 때만 결과를 쓴다
   // (임베딩 비용은 턴당 사실상 0원). 쓰이지 않아도 실패가 unhandled rejection이 되지 않게 catch를 달아 둔다.
-  const knowledgeSearch = searchKnowledge(organizationId, userMessage, { matchCount: 5 });
+  const settingsPromise = supabase
+    .from("organization_ai_settings")
+    .select("llm_model, voice_response_style, greeting_message, company_name, ai_enabled")
+    .eq("organization_id", organizationId)
+    .maybeSingle()
+    .then(({ data }) => data);
+  // 조직 AI 스위치가 꺼져 있으면 임베딩/판단/LLM 호출을 일절 하지 않는다(토큰 비용 0).
+  const knowledgeSearch = Promise.resolve(settingsPromise).then((s) =>
+    s?.ai_enabled === false ? [] : searchKnowledge(organizationId, userMessage, { matchCount: 5 }),
+  );
   knowledgeSearch.catch(() => undefined);
 
   // conversation 조회(없으면 생성)도 이 배치 안에 넣는다 — 이전엔 이게 아래
@@ -88,12 +97,7 @@ export async function* runTurn({ organizationId, sessionId, channel, userMessage
   // Decisions API 분류)는 전부 conversation.id 없이도 되는 것들이라 여기서 같이 날린다.
   const [conversation, settingsRow, rulesRows, activeSession, enabledFlows, intent] = await Promise.all([
     loadOrCreateConversation(organizationId, sessionId, channel),
-    supabase
-      .from("organization_ai_settings")
-      .select("llm_model, voice_response_style, greeting_message, company_name")
-      .eq("organization_id", organizationId)
-      .maybeSingle()
-      .then(({ data }) => data),
+    settingsPromise,
     // 조직이 만든 규칙 + 켜져 있는 기본 규칙을 함께 적용한다(둘은 서로 의존하지 않아 동시에 조회).
     Promise.all([
       supabase.from("rules").select("name, instruction").eq("organization_id", organizationId).eq("is_active", true),
@@ -108,14 +112,18 @@ export async function* runTurn({ organizationId, sessionId, channel, userMessage
     // 라운드트립(수 초)을 없애는 게 목적. 키가 없거나 실패하면 null로
     // 폴백해서 기존처럼 LLM이 tool 전체를 보고 알아서 판단하게 둔다.
     isDecisionModelAvailable()
-      ? classifyTurnIntent(userMessage, true).catch((err) => {
-          console.error("[classifyTurnIntent] 실패:", err);
-          return null;
-        })
+      ? settingsPromise.then((s) =>
+          s?.ai_enabled === false
+            ? null
+            : classifyTurnIntent(userMessage, true).catch((err) => {
+                console.error("[classifyTurnIntent] 실패:", err);
+                return null;
+              }),
+        )
       : Promise.resolve(null),
   ]);
 
-  if (conversation.ai_enabled === false) {
+  if (conversation.ai_enabled === false || settingsRow?.ai_enabled === false) {
     yield { type: "ai_disabled", message: AI_DISABLED_MESSAGE };
     return;
   }

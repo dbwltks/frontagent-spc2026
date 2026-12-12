@@ -27,6 +27,17 @@ export function LlmSettingsCard({
         <ModelInfoButton kind="llm" activeIds={[form.llm_model]} />
       </div>
       <div className="mt-5 space-y-4">
+        <div className="flex items-center justify-between rounded-[18px] bg-[#f7f7f7] p-4">
+          <div>
+            <div className="text-[12px] font-bold text-gray-400">AI 응답 (끄면 LLM·검색·음성 비용 없음)</div>
+            <div className="mt-1 text-[14px] font-bold">{form.ai_enabled ? "켜짐" : "꺼짐"}</div>
+          </div>
+          <Toggle
+            enabled={form.ai_enabled}
+            onChange={() => setField("ai_enabled", !form.ai_enabled)}
+            disabled={disabled}
+          />
+        </div>
         <SettingsSelect
           label="Provider"
           value={form.llm_provider}
